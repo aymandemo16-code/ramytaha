@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مكتب الأستاذ رامي طه عبدالعزيز - النظام المتكامل V14</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    
+    <style>
+        * { font-family: 'Tajawal', sans-serif; }
+        
+        #main-bg {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-size: cover; background-position: center; background-attachment: fixed;
+            z-index: -2; transition: all 0.5s ease;
+        }
+
+        body::before {
+            content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.88); z-index: -1;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(20px);
+            border-radius: 2.5rem;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.7);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+
+        .input-field {
+            @apply w-full px-4 py-2.5 bg-white border border-slate-300 rounded-2xl focus:ring-4 focus:ring-blue-500/20 outline-none font-bold text-slate-800 transition-all text-sm shadow-inner;
+        }
+
+        .gold-badge { background: linear-gradient(135deg, #d4af37 0%, #f9f295 50%, #d4af37 100%); }
+
+        [x-cloak] { display: none !important; }
+
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body::before { display: none; }
+            body { background: white !important; }
+            #main-bg { display: none; }
+        }
+    </style>
+</head>
+<body x-data="lawOfficeApp()" x-init="init()" x-cloak>
+
+    <div id="main-bg" :style="'background-image: url(' + bgImage + ')'"></div>
+
+    <div class="no-print">
+        <header class="bg-slate-900/90 text-white p-4 shadow-2xl sticky top-0 z-50 border-b-2 border-yellow-500 backdrop-blur">
+            <div class="container mx-auto flex flex-wrap justify-between items-center gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="relative group cursor-pointer" @click="$refs.picInput.click()" title="تغيير الصورة">
+                        <img :src="bgImage" class="w-16 h-16 rounded-full border-2 border-yellow-500 object-cover bg-white shadow-xl">
+                        <input type="file" x-ref="picInput" @change="changePic($event)" class="hidden" accept="image/*">
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-black italic text-white">مكتب الأستاذ رامي طه عبدالعزيز</h1>
+                        <p class="text-[10px] text-yellow-500 font-bold uppercase tracking-widest italic">المحامي بالنقض والإدارية العليا</p>
+                    </div>
+                </div>
+                
+                <div class="flex gap-2">
+                    <button @click="downloadTemplate()" class="bg-white/10 hover:bg-white/20 text-white px-3 py-2 rounded-xl text-xs font-bold border border-white/20">
+                        <i data-lucide="file-type-2" class="inline w-4 h-4 ml-1"></i> تحميل نموذج فارغ
+                    </button>
+                    <button @click="exportToExcel()" class="bg-emerald-600 text-white px-4 py-2 rounded-xl font-bold shadow-lg flex items-center gap-2"><i data-lucide="download"></i> تصدير</button>
+                    <button @click="$refs.excelInput.click()" class="bg-blue-600 text-white px-4 py-2 rounded-xl font-bold shadow-lg flex items-center gap-2"><i data-lucide="upload"></i> استيراد</button>
+                    <input type="file" x-ref="excelInput" @change="importFromExcel($event)" class="hidden" accept=".xlsx, .xls">
+                </div>
+            </div>
+        </header>
+
+        <main class="container mx-auto px-4 py-8">
+            <!-- العدادات العلوية -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8 text-center no-print">
+                <div class="glass-card p-5 border-b-8 border-blue-600">
+                    <p class="text-gray-500 text-xs font-black uppercase mb-1">إجمالي القضايا</p>
+                    <p class="text-3xl font-black text-slate-800" x-text="cases.length"></p>
+                </div>
+                <div class="glass-card p-5 border-b-8 border-emerald-600">
+                    <p class="text-gray-500 text-xs font-black uppercase mb-1">عدد الموكلين</p>
+                    <p class="text-3xl font-black text-slate-800" x-text="clients.length"></p>
+                </div>
+                <div class="glass-card p-5 border-b-8 border-rose-600">
+                    <p class="text-gray-500 text-xs font-black uppercase mb-1">المتبقي المطلوب</p>
+                    <p class="text-2xl font-black text-rose-600" x-text="totalBal()"></p>
+                </div>
+                <div class="glass-card p-5 border-b-8 border-yellow-500">
+                    <p class="text-gray-500 text-xs font-black uppercase mb-1">اليوم</p>
+                    <p class="text-xs font-black text-slate-800" x-text="currentDate"></p>
+                </div>
+            </div>
+
+            <!-- التنقل -->
+            <div class="flex flex-wrap gap-4 mb-8 justify-center">
+                <button @click="activeTab = 'agenda'" :class="activeTab === 'agenda' ? 'bg-blue-700 text-white scale-105 shadow-blue-500/50' : 'bg-white/90 text-slate-800'" class="px-8 py-3 rounded-[2rem] font-black shadow-xl transition-all flex items-center gap-3 border border-slate-200">
+                    <i data-lucide="book-marked"></i> الأجندة
+                </button>
+                <button @click="activeTab = 'clients'" :class="activeTab === 'clients' ? 'bg-blue-700 text-white scale-105 shadow-blue-500/50' : 'bg-white/90 text-slate-800'" class="px-8 py-3 rounded-[2rem] font-black shadow-xl flex items-center gap-3 border border-slate-200">
+                    <i data-lucide="users"></i> الموكلين
+                </button>
+                <button @click="activeTab = 'add'" :class="activeTab === 'add' ? 'bg-emerald-600 text-white scale-105' : 'bg-white/90 text-emerald-800'" class="px-8 py-3 rounded-[2rem] font-black shadow-xl flex items-center gap-3 transition-all border border-slate-200">
+                    <i data-lucide="plus-circle"></i> إضافة جديد
+                </button>
+            </div>
+
+            <!-- محتوى الأجندة -->
+            <div x-show="activeTab === 'agenda'" x-transition class="space-y-6">
+                <input type="text" x-model="searchQuery" placeholder="بحث باسم الموكل أو رقم القضية..." class="input-field py-4 pr-12 rounded-full text-center text-lg shadow-2xl">
+                <div class="glass-card overflow-hidden border-t-8 border-slate-900">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-right border-collapse min-w-[1100px]">
+                            <thead class="bg-slate-900 text-white text-[10px] font-black uppercase">
+                                <tr>
+                                    <th class="p-5">رقم القضية</th>
+                                    <th class="p-5">الموكل / الخصومة</th>
+                                    <th class="p-5 text-center">التواريخ المحددة</th>
+                                    <th class="p-5 text-center">الحساب</th>
+                                    <th class="p-5 text-center">المرفقات</th>
+                                    <th class="p-5 text-center">إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 bg-white/70 font-bold">
+                                <template x-for="c in filteredCases" :key="c.id">
+                                    <tr class="hover:bg-blue-50/50 transition">
+                                        <td class="p-5 font-black text-slate-900">
+                                            <div class="flex items-center gap-2">
+                                                <div class="gold-badge p-1.5 rounded-lg text-slate-900"><i data-lucide="scale" class="w-4 h-4"></i></div>
+                                                <span x-text="c.caseNumber"></span>
+                                            </div>
+                                        </td>
+                                        <td class="p-5 text-center">
+                                            <div class="text-slate-900" x-text="c.clientName"></div>
+                                            <div class="text-[10px] text-blue-500 font-black" x-text="c.caseType + ' - ' + c.court"></div>
+                                        </td>
+                                        <td class="p-5 text-center text-[10px] space-y-1">
+                                            <div class="bg-blue-50 text-blue-700 px-2 rounded">جلسة: <span x-text="fDt(c.sD,c.sM,c.sY)"></span></div>
+                                            <div class="bg-emerald-50 text-emerald-700 px-2 rounded">محكمة: <span x-text="fDt(c.mD,c.mM,c.mY)"></span></div>
+                                            <div class="bg-rose-50 text-rose-700 px-2 rounded">حكم: <span x-text="fDt(c.jD,c.jM,c.jY)"></span></div>
+                                        </td>
+                                        <td class="p-5 text-center">
+                                            <div class="text-rose-600 font-black">باقي: <span x-text="c.bal"></span> ج.م</div>
+                                        </td>
+                                        <td class="p-5 text-center">
+                                            <template x-if="c.files && c.files.length > 0">
+                                                <button @click="showFiles(c)" class="p-2 bg-slate-200 rounded-lg hover:bg-slate-800 hover:text-white transition"><i data-lucide="paperclip" class="w-4 h-4"></i></button>
+                                            </template>
+                                        </td>
+                                        <td class="p-5 text-center">
+                                            <div class="flex gap-1 justify-center">
+                                                <button @click="prntDoc(c)" class="p-2 bg-white rounded-lg shadow"><i data-lucide="printer" class="w-4 h-4 text-slate-700"></i></button>
+                                                <button @click="openEdit(c)" class="p-2 bg-blue-50 text-blue-600 rounded-lg"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                                                <button @click="delCase(c.id)" class="p-2 bg-rose-50 text-rose-500 rounded-lg"><i data-lucide="trash" class="w-4 h-4"></i></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- بقية التبويبات تعمل كما هي (الموكلين والإضافة) -->
+            <!-- ... -->
+             <div x-show="activeTab === 'add'" x-transition class="max-w-4xl mx-auto space-y-8">
+                <!-- الموكل -->
+                <div class="glass-card p-10 border-r-8 border-emerald-600 shadow-2xl">
+                    <h2 class="text-xl font-black mb-6 text-emerald-700 italic"><i data-lucide="user-plus" class="inline mb-1 ml-2"></i> 1. تسجيل موكل جديد</h2>
+                    <form @submit.prevent="addCl()" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                        <input type="text" x-model="nCl.name" placeholder="الاسم كاملاً" class="input-field" required>
+                        <input type="tel" x-model="nCl.phone" placeholder="رقم الهاتف" class="input-field" required>
+                        <button type="submit" class="bg-emerald-600 text-white font-black rounded-2xl shadow-xl py-3 transition hover:scale-[1.02]">حفظ السجل</button>
+                    </form>
+                 </div>
+
+                 <div class="glass-card p-10 border-r-8 border-blue-600 shadow-2xl">
+                    <h2 class="text-xl font-black mb-6 text-blue-700 italic"><i data-lucide="file-plus" class="inline mb-1 ml-2"></i> 2. إضافة وتنسيق قضية جديدة</h2>
+                    <form @submit.prevent="addCs()" class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <select x-model="nCs.clientName" class="input-field border-blue-300 bg-blue-50/50 font-black" required>
+                                <option value="">-- اختر من الموكلين المسجلين --</option>
+                                <template x-for="cl in clients" :key="cl.id"><option :value="cl.name" x-text="cl.name"></option></template>
+                            </select>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="text" x-model="nCs.caseNumber" placeholder="رقم القضية" class="input-field" required>
+                                <input type="text" x-model="nCs.poaNumber" placeholder="رقم التوكيل" class="input-field" required>
+                            </div>
+                        </div>
+
+                        <!-- المواعيد -->
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <div class="bg-blue-50/70 p-4 rounded-3xl border border-blue-200">
+                                <label class="text-[10px] font-black block mb-2 uppercase text-blue-800">تاريخ الجلسة</label>
+                                <div class="date-grid"><input type="number" x-model="nCs.sD" placeholder="ي" class="input-field text-center p-1"><input type="number" x-model="nCs.sM" placeholder="ش" class="input-field text-center p-1"><input type="number" x-model="nCs.sY" placeholder="س" class="input-field text-center p-1"></div>
+                            </div>
+                            <div class="bg-emerald-50/70 p-4 rounded-3xl border border-emerald-200">
+                                <label class="text-[10px] font-black block mb-2 uppercase text-emerald-800">دخول المحكمة</label>
+                                <div class="date-grid"><input type="number" x-model="nCs.mD" placeholder="ي" class="input-field text-center p-1"><input type="number" x-model="nCs.mM" placeholder="ش" class="input-field text-center p-1"><input type="number" x-model="nCs.mY" placeholder="س" class="input-field text-center p-1"></div>
+                            </div>
+                            <div class="bg-rose-50/70 p-4 rounded-3xl border border-rose-200">
+                                <label class="text-[10px] font-black block mb-2 uppercase text-rose-800">تاريخ الحكم</label>
+                                <div class="date-grid"><input type="number" x-model="nCs.jD" placeholder="ي" class="input-field text-center p-1"><input type="number" x-model="nCs.jM" placeholder="ش" class="input-field text-center p-1"><input type="number" x-model="nCs.jY" placeholder="س" class="input-field text-center p-1"></div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-100 p-6 rounded-3xl border-2 border-dashed">
+                            <div><label class="text-xs font-black block mb-1">إجمالي الاتفاق</label><input type="number" x-model="nCs.agr" @input="calc(nCs)" class="input-field text-blue-900"></div>
+                            <div><label class="text-xs font-black block mb-1">المدفوع حالياً</label><input type="number" x-model="nCs.pad" @input="calc(nCs)" class="input-field text-emerald-700"></div>
+                            <div><label class="text-xs font-black block mb-1 text-rose-600">المتبقي</label><input type="number" :value="nCs.bal" class="input-field bg-white font-black" readonly></div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <input type="text" x-model="nCs.caseType" class="input-field" placeholder="نوع الخصومة">
+                            <input type="text" x-model="nCs.court" class="input-field" placeholder="المحكمة المختصة">
+                        </div>
+
+                        <div class="p-6 bg-slate-50 border rounded-3xl">
+                            <label class="text-xs font-black block mb-2">إضافة مرفقات (صور/مستندات):</label>
+                            <input type="file" multiple @change="handleFiles($event, 'nCs')" class="text-xs font-bold text-slate-500">
+                        </div>
+
+                        <button type="submit" class="w-full py-5 bg-blue-700 text-white font-black rounded-3xl shadow-xl hover:bg-black transition text-lg tracking-widest">تأكيد الحفظ ودمج الملف القضائي والمالي</button>
+                    </form>
+                 </div>
+            </div>
+
+            <!-- شاشة الموكلين -->
+            <div x-show="activeTab === 'clients'" x-transition class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <template x-for="cl in clients" :key="cl.id">
+                    <div class="glass-card p-8 border-r-[15px] border-blue-900 shadow-2xl">
+                        <div class="flex justify-between items-start mb-6">
+                            <div class="flex items-center gap-4">
+                                <div class="gold-badge p-4 rounded-3xl shadow-xl text-slate-900"><i data-lucide="user-check"></i></div>
+                                <div><h3 class="text-2xl font-black" x-text="cl.name"></h3><p class="text-slate-500 font-bold" x-text="cl.phone"></p></div>
+                            </div>
+                            <button @click="wa(cl.phone)" class="bg-[#25D366] text-white p-3 rounded-full shadow-lg"><i data-lucide="message-circle"></i></button>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-3xl border border-slate-200 shadow-inner">
+                            <p class="text-[10px] font-black text-blue-900 mb-2 italic">قضايا الموكل:</p>
+                            <template x-if="getCs(cl.name).length > 0">
+                                <div class="space-y-4">
+                                    <select x-model="cl.actId" class="input-field border-blue-300 font-black">
+                                        <template x-for="item in getCs(cl.name)" :key="item.id"><option :value="item.id" x-text="'قضية: ' + item.caseNumber + ' (' + item.caseType + ')'"></option></template>
+                                    </select>
+                                    <template x-for="sc in getSel(cl)" :key="sc.id">
+                                        <div class="bg-white p-5 rounded-2xl border font-bold flex justify-between items-center shadow-lg border-t-4 border-slate-900">
+                                            <div class="text-xs text-rose-700 italic">باقي للسداد: <span x-text="sc.bal"></span> ج.م</div>
+                                            <div class="flex gap-1">
+                                                <button @click="prntDoc(sc)" class="bg-slate-900 text-white px-3 py-1.5 rounded-xl text-[10px]">طباعة بيان</button>
+                                                <button @click="openEdit(sc)" class="bg-blue-100 text-blue-600 p-2 rounded-xl"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+                        <button @click="delCl(cl.id)" class="mt-4 text-[10px] font-black text-rose-300 block mx-auto underline">حذف ملف الموكل كاملاً</button>
+                    </div>
+                </template>
+            </div>
+        </main>
+    </div>
+
+    <!-- نافذة المرفقات -->
+    <div x-show="vFiles" class="fixed inset-0 z-[100] bg-black/85 flex items-center justify-center p-4" x-transition x-cloak>
+        <div class="glass-card w-full max-w-2xl p-10 max-h-[85vh] overflow-y-auto relative">
+            <button @click="vFiles = false" class="absolute top-6 left-6 text-slate-400 hover:text-rose-500"><i data-lucide="x-circle" class="w-8 h-8"></i></button>
+            <h2 class="text-2xl font-black mb-8 border-b-4 border-yellow-500 pb-4">مستندات ووثائق ملف القضية</h2>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-6">
+                <template x-for="f in currF" :key="f.name"><div class="bg-slate-50 p-4 rounded-3xl border text-center space-y-4 shadow hover:shadow-xl transition"><i data-lucide="file-text" class="w-10 h-10 mx-auto text-blue-500"></i><p class="text-[10px] font-bold truncate px-2" x-text="f.name"></p><a :href="f.data" :download="f.name" class="block w-full bg-blue-600 text-white py-2 rounded-xl text-[10px] font-black">تحميل / عرض</a></div></template>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة التعديل -->
+    <div x-show="editModal" class="fixed inset-0 z-[200] bg-slate-900/95 flex items-center justify-center p-4" x-cloak x-transition>
+        <div class="glass-card w-full max-w-4xl p-10 max-h-[95vh] overflow-y-auto relative">
+            <button @click="editModal = false" class="absolute top-6 left-6 text-slate-400 hover:text-rose-500"><i data-lucide="x-circle" class="w-10 h-10"></i></button>
+            <h2 class="text-2xl font-black mb-10 text-blue-900 italic border-r-8 border-blue-600 pr-4">تعديل ملف القضية المفتوحة: <span x-text="editItem.caseNumber"></span></h2>
+            <form @submit.prevent="updateCs()" class="space-y-8">
+                <div class="grid grid-cols-2 gap-4"><input type="text" x-model="editItem.caseNumber" class="input-field"><input type="text" x-model="editItem.poaNumber" class="input-field"></div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <div class="bg-blue-50 p-4 rounded-3xl"><label class="text-[10px] font-black block mb-2 italic">تاريخ الجلسة</label><div class="date-grid"><input type="number" x-model="editItem.sD" class="input-field"><input type="number" x-model="editItem.sM" class="input-field"><input type="number" x-model="editItem.sY" class="input-field"></div></div>
+                    <div class="bg-emerald-50 p-4 rounded-3xl"><label class="text-[10px] font-black block mb-2 italic">دخول المحكمة</label><div class="date-grid"><input type="number" x-model="editItem.mD" class="input-field"><input type="number" x-model="editItem.mM" class="input-field"><input type="number" x-model="editItem.mY" class="input-field"></div></div>
+                    <div class="bg-rose-50 p-4 rounded-3xl"><label class="text-[10px] font-black block mb-2 italic">تاريخ الحكم</label><div class="date-grid"><input type="number" x-model="editItem.jD" class="input-field"><input type="number" x-model="editItem.jM" class="input-field"><input type="number" x-model="editItem.jY" class="input-field"></div></div>
+                </div>
+                <div class="grid grid-cols-3 gap-6 bg-yellow-50 p-8 rounded-[2rem] border-4 border-white shadow-xl">
+                    <div><label class="text-xs font-black block mb-1">المبلغ الإجمالي</label><input type="number" x-model="editItem.agr" @input="calc(editItem)" class="input-field"></div>
+                    <div><label class="text-xs font-black block mb-1 text-emerald-800">إضافة سداد جديد</label><input type="number" x-model="editItem.pad" @input="calc(editItem)" class="input-field"></div>
+                    <div><label class="text-xs font-black block mb-1 text-rose-600">المتبقي المطلوب</label><input type="number" :value="editItem.bal" class="input-field bg-white font-black text-rose-800 border-none" readonly></div>
+                </div>
+                <div class="grid grid-cols-2 gap-4"><input type="text" x-model="editItem.caseType" class="input-field"><input type="text" x-model="editItem.court" class="input-field"></div>
+                <button type="submit" class="w-full py-5 bg-blue-700 text-white font-black rounded-3xl shadow-xl hover:bg-black transition text-lg tracking-[.3em]">حفظ جميع التعديلات في السجلات</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- طباعة المستند -->
+    <template x-if="pData"><div class="print-only p-12 bg-white text-black font-serif italic text-2xl leading-loose">
+        <div class="text-center border-b-[10px] border-double border-slate-900 pb-8 mb-12"><h1 class="text-5xl font-black mb-3">مكتب الأستاذ/ رامي طه عبدالعزيز</h1><h2 class="text-2xl font-bold tracking-widest mt-2 uppercase italic underline underline-offset-8">المحامي بالنقض والإدارية العليا</h2></div>
+        <div class="space-y-16">
+            <p>بيان قانوني مالي للسيد الموكل/ <span class="font-black underline underline-offset-8" x-text="pData.clientName"></span></p>
+            <div class="grid grid-cols-2 gap-10">
+                <div class="space-y-6 bg-slate-50 p-8 rounded-3xl border-4 border-black font-black text-xl italic"><p>رقم الدعوى: <span x-text="pData.caseNumber"></span></p><p>الخصومة: <span x-text="pData.caseType"></span></p><p>المحكمة: <span x-text="pData.court"></span></p></div>
+                <div class="bg-gray-100 p-8 border-[10px] border-black rounded-[4rem] text-center font-black"><p class="text-2xl mb-4 italic underline text-rose-900">المبلغ المتبقي للسداد:</p><p class="text-[9rem] font-black leading-none italic" x-text="pData.bal"></p><p class="text-2xl mt-8">جنيهاً مصرياً فقط لا غير</p></div>
+            </div>
+            <div class="text-center bg-blue-50/50 p-16 border-y-8 border-slate-900 rounded-[5rem] shadow-xl italic font-black text-4xl"><p class="underline mb-6 italic underline-offset-8 uppercase">تاريخ الجلسة المقررة بالجدول:</p><p class="text-[10rem] italic tracking-widest font-black text-slate-950" x-text="pData.sD + ' / ' + pData.sM + ' / ' + pData.sY"></p></div>
+            <div class="mt-48 flex justify-between px-20 text-3xl italic"><div><p class="underline font-black mb-16 italic text-center">توقيع الموكل بالعلم</p><p class="text-center">.................................</p></div><div><p class="underline font-black mb-16 italic text-center">ختم المحامي رامي طه</p><p class="text-center">.................................</p></div></div>
+        </div>
+    </div></template>
+
+    <script>
+        function lawOfficeApp() {
+            return {
+                activeTab: 'agenda', searchQuery: '', bgImage: '',
+                cases: [], clients: [], pData: null,
+                vFiles: false, currF: [],
+                editModal: false, editItem: {},
+                nCl: { name: '', phone: '' },
+                nCs: { clientName:'', caseNumber:'', poaNumber:'', caseType:'', court:'', agr:0, pad:0, bal:0, sD:'', sM:'', sY:2024, mD:'', mM:'', mY:2024, jD:'', jM:'', jY:2024, files:[] },
+
+                init() { this.load(); setInterval(() => { this.currentDate = new Date().toLocaleDateString('ar-EG', { weekday:'long', year:'numeric', month:'long', day:'numeric' }); lucide.createIcons(); }, 1000); },
+                load() {
+                    this.cases = JSON.parse(localStorage.getItem('RamiOffice_V14_C') || '[]');
+                    this.clients = JSON.parse(localStorage.getItem('RamiOffice_V14_Cl') || '[]');
+                    this.bgImage = localStorage.getItem('RamiOffice_V14_BG') || 'lawyer.jpg';
+                    this.clients.forEach(c => { const m = this.getCs(c.name); if(m.length>0 && !c.actId) c.actId = m[0].id; });
+                },
+                save() {
+                    localStorage.setItem('RamiOffice_V14_C', JSON.stringify(this.cases));
+                    localStorage.setItem('RamiOffice_V14_Cl', JSON.stringify(this.clients));
+                    setTimeout(() => lucide.createIcons(), 50);
+                },
+                changePic(ev) {
+                    const r = new FileReader(); r.onload = e => { this.bgImage = e.target.result; localStorage.setItem('RamiOffice_V14_BG', e.target.result); }; r.readAsDataURL(ev.target.files[0]);
+                },
+                totalBal() { return this.cases.reduce((a,b)=>a+(Number(b.bal)||0),0); },
+                calc(o) { o.bal = (Number(o.agr)||0) - (Number(o.pad)||0); },
+                async handleFiles(ev, t) {
+                    for(let f of ev.target.files) {
+                        const r = new FileReader(); const p = new Promise(res => r.onload = e => res({name:f.name, data:e.target.result}));
+                        r.readAsDataURL(f); const d = await p; if(t === 'nCs') this.nCs.files.push(d); else this.editItem.files.push(d);
+                    }
+                },
+                addCl() { if(!this.nCl.name) return; this.clients.unshift({ id: Date.now(), name: this.nCl.name, phone: this.nCl.phone, actId: null }); this.save(); this.nCl = {name:'', phone:''}; alert('تم تسجيل الموكل بنجاح'); },
+                addCs() {
+                    if(!this.nCs.clientName || !this.nCs.caseNumber) return; const id = Date.now();
+                    this.cases.unshift({ id, ...this.nCs }); const cl = this.clients.find(x => x.name === this.nCs.clientName); if(cl) cl.actId = id;
+                    this.save(); this.nCs = { clientName:'', caseNumber:'', poaNumber:'', caseType:'', court:'', agr:0, pad:0, bal:0, sD:'', sM:'', sY:2024, mD:'', mM:'', mY:2024, jD:'', jM:'', jY:2024, files:[] };
+                    this.activeTab = 'agenda'; alert('تم دمج وحفظ ملف القضية');
+                },
+                openEdit(c) { this.editItem = JSON.parse(JSON.stringify(c)); this.editModal = true; },
+                updateCs() { const idx = this.cases.findIndex(x => x.id === this.editItem.id); if(idx !== -1) { this.cases[idx] = this.editItem; this.save(); this.editModal = false; alert('تم التحديث بنجاح'); } },
+                getCs(n) { return this.cases.filter(x => x.clientName === n); },
+                getSel(cl) { return this.cases.filter(x => x.id == cl.actId); },
+                showFiles(o) { this.currF = o.files || []; this.vFiles = true; },
+                delCase(id) { if(confirm('حذف القضية؟')) { this.cases = this.cases.filter(x => x.id !== id); this.save(); } },
+                delCl(id) { if(confirm('حذف الموكل وكافة قضاياه؟')) { const c = this.clients.find(x => x.id === id); if(c) this.cases = this.cases.filter(x => x.clientName !== c.name); this.clients = this.clients.filter(x => x.id !== id); this.save(); } },
+                fDt(d,m,y) { return (d && m && y) ? `${d}/${m}/${y}` : '---'; },
+                wa(p) { let n = p.replace(/\D/g,''); window.open(`https://wa.me/2${n}`, '_blank'); },
+                prntDoc(c) { this.pData = c; setTimeout(() => { window.print(); this.pData = null; }, 300); },
+                
+                downloadTemplate() {
+                    const headers = [["clientName", "caseNumber", "poaNumber", "caseType", "court", "sD", "sM", "sY", "mD", "mM", "mY", "jD", "jM", "jY", "agr", "pad", "bal"]];
+                    const ws = XLSX.utils.aoa_to_sheet(headers);
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, "Template");
+                    XLSX.utils.writeFile(wb, "RamiOffice_Template.xlsx");
+                },
+
+                exportToExcel() {
+                    try {
+                        const safeData = this.cases.map(c => ({
+                            "الموكل": c.clientName,
+                            "رقم القضية": c.caseNumber,
+                            "رقم التوكيل": c.poaNumber,
+                            "نوع القضية": c.caseType,
+                            "المحكمة": c.court,
+                            "يوم الجلسة": c.sD, "شهر الجلسة": c.sM, "سنة الجلسة": c.sY,
+                            "المبلغ الكلي": c.agr,
+                            "تم سداد": c.pad,
+                            "الباقي": c.bal
+                        }));
+                        const wb = XLSX.utils.book_new();
+                        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(safeData), "الأجندة");
+                        XLSX.utils.writeFile(wb, "RamiOffice_Data.xlsx");
+                    } catch (e) { alert("حدث خطأ في التصدير"); }
+                },
+
+                importFromExcel(ev) {
+                    const r = new FileReader(); r.onload = e => {
+                        const b = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                        const raw = XLSX.utils.sheet_to_json(b.Sheets[b.SheetNames[0]]);
+                        const mapped = raw.map(r => ({
+                            id: Date.now() + Math.random(),
+                            clientName: r["clientName"] || r["الموكل"] || "",
+                            caseNumber: r["caseNumber"] || r["رقم القضية"] || "",
+                            poaNumber: r["poaNumber"] || r["رقم التوكيل"] || "",
+                            caseType: r["caseType"] || r["نوع القضية"] || "",
+                            court: r["court"] || r["المحكمة"] || "",
+                            sD: r["sD"] || r["يوم الجلسة"] || "", sM: r["sM"] || r["شهر الجلسة"] || "", sY: r["sY"] || r["سنة الجلسة"] || 2024,
+                            agr: Number(r["agr"] || r["المبلغ الكلي"] || 0),
+                            pad: Number(r["pad"] || r["تم سداد"] || 0),
+                            bal: Number(r["bal"] || r["الباقي"] || 0),
+                            files: []
+                        }));
+                        if(mapped.length>0) {
+                            this.cases = [...mapped, ...this.cases];
+                            mapped.forEach(c => {
+                                if(!this.clients.find(cl=>cl.name===c.clientName)) {
+                                    this.clients.push({ id: Date.now()+Math.random(), name: c.clientName, phone: "000", actId: c.id });
+                                }
+                            });
+                            this.save(); location.reload();
+                        }
+                    }; r.readAsArrayBuffer(ev.target.files[0]);
+                },
+
+                get filteredCases() {
+                    const q = this.searchQuery.toLowerCase();
+                    return this.cases.filter(x => String(x.clientName).includes(q) || String(x.caseNumber).includes(q));
+                }
+            }
+        }
+    </script>
+</body>
+</html>
